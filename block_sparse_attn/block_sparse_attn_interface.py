@@ -401,6 +401,8 @@ class BlockSparseAttnFunc(torch.autograd.Function):
             ctx.is_causal = is_causal
             ctx.exact_streaming = exact_streaming
             ctx.deterministic = deterministic
+        if head_size_og % 8 != 0:
+            out = out[..., :head_size_og]
         return out if not return_softmax else (out, softmax_lse, S_dmask)
 
     @staticmethod
