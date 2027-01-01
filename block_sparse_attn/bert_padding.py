@@ -70,8 +70,6 @@ class IndexFirstAxisResidual(torch.autograd.Function):
     def forward(ctx, input, indices):
         ctx.save_for_backward(indices)
         assert input.ndim >= 2
-        ctx.first_axis_dim, other_shape = input.shape[0], input.shape[1:]
-        second_dim = other_shape.numel()
         # TD [2022-03-04] For some reason torch.gather is a bit faster than indexing.
         output = input[indices]
         # We don't want to reshape input (b ... -> b (...)) since it could change the channel_last
@@ -85,12 +83,10 @@ class IndexFirstAxisResidual(torch.autograd.Function):
         assert grad_output.ndim >= 2
         other_shape = grad_output.shape[1:]
         assert grad_residual.shape[1:] == other_shape
-        grad_input = grad_residual
-        # grad_input[indices] += grad_output
         indices = indices.reshape(indices.shape[0], *((1,) * (grad_output.ndim - 1)))
         indices = indices.expand_as(grad_output)
-        grad_input.scatter_add_(0, indices, grad_output)
-        return grad_input.reshape(ctx.first_axis_dim, *other_shape), None
+        # The residual gradient can be an expanded view or shared with another branch.
+        return grad_residual.scatter_add(0, indices, grad_output), None
 
 
 index_first_axis_residual = IndexFirstAxisResidual.apply
